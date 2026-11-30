@@ -1,0 +1,15 @@
+{
+  "configuration": "A2",
+  "type": "apprenante",
+  "epsilon": 0.05,
+  "gamma": 1.0,
+  "representation": "simple",
+  "intention": "Ajustement A : réduire l'exploration pour exploiter plus tôt les estimations, au risque de moins visiter certaines actions.",
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "protocole": "esc-a26-protocole-v2",
+  "graine_base": 20261130
+}

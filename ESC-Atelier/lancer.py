@@ -14,7 +14,10 @@ from uuid import uuid4
 RACINE = Path(__file__).resolve().parent
 sys.path.insert(0, str(RACINE / 'materiel-officiel' / 'jeu-fourni' / 'src'))
 from blackjack import Limits, LocalClient
-from atelier.joueur import Bilans, action_acceptee, choisir, etat
+from atelier.joueur import REPRESENTATIONS, Bilans, action_acceptee, choisir, etat
+
+# Noms utilisés dans les tables créées avant la branche b1-b2 (essai du 23 novembre).
+ANCIENNES_REPRESENTATIONS = {'a1': 'simple', 'b1': 'as_utilisable'}
 
 
 def sauver(path, document):
@@ -23,8 +26,8 @@ def sauver(path, document):
     temporaire.replace(path)
 
 
-def executer(client, politique, rng, bilans, recompenses, apprendre, trace, epsilon=0.25,
-             representation='a1'):
+def executer(client, politique, rng, bilans, recompenses, apprendre, trace, epsilon=0.15,
+             representation='simple', gamma=1.0):
     def appel(operation, **arguments):
         if operation != 'observe':
             arguments['request_id'] = uuid4().hex
@@ -44,7 +47,7 @@ def executer(client, politique, rng, bilans, recompenses, apprendre, trace, epsi
         if observation['hand_status'] == 'hand_over' and resultat is not None and hid not in traitees:
             retour = recompenses[resultat['outcome']]
             changements = (bilans.attribuer(observation['session_id'], hid, trajectoire,
-                                            resultat, retour) if apprendre else [])
+                                            resultat, retour, gamma) if apprendre else [])
             resume = {'type': 'main_reglee', 'session_id': observation['session_id'],
                       'hand_id': hid, 'trajectoire': list(trajectoire), 'resultat': resultat,
                       'retour': retour if apprendre else None, 'apprentissage': apprendre,
@@ -81,8 +84,14 @@ def executer(client, politique, rng, bilans, recompenses, apprendre, trace, epsi
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--politique', required=True, choices=['fixed17', 'aleatoire', 'apprise'])
-    parser.add_argument('--representation', choices=['a1', 'b1'], default='a1',
-                        help="État A1 ou B1 (ajoute l'as utilisable).")
+    parser.add_argument('--representation', choices=REPRESENTATIONS, default='simple',
+                        help="'simple' : (total, carte visible), pour A1/A2/B1; "
+                             "'as_utilisable' : ajoute l'as compté pour 11 (ajustement B2).")
+    parser.add_argument('--gamma', type=float, default=1.0,
+                        help='1 : retour terminal entier à chaque visite (branche A); '
+                             '< 1 : retour dégressif vers le début de la main (système B).')
+    parser.add_argument('--epsilon', type=float, default=0.15,
+                        help="Exploration à l'entraînement (protocole : 0,15); 0 en mesure.")
     parser.add_argument('--max-hands', type=int, required=True)
     parser.add_argument('--max-seconds', type=float, required=True)
     parser.add_argument('--idle-seconds', type=float, required=True)
@@ -115,8 +124,16 @@ def main():
     document = json.loads(args.table.read_text(encoding='utf-8')) if args.table and args.table.exists() else {}
     if document and document.get('recompenses') != recompenses:
         parser.error('Récompenses différentes de la table existante : utilisez un autre fichier.')
-    if document and document.get('representation', 'a1') != args.representation:
+    if not 0 < args.gamma <= 1:
+        parser.error('--gamma doit être dans ]0, 1].')
+    if not 0 <= args.epsilon <= 1:
+        parser.error('--epsilon doit être compris entre 0 et 1.')
+    representation_table = document.get('representation', 'simple')
+    representation_table = ANCIENNES_REPRESENTATIONS.get(representation_table, representation_table)
+    if document and representation_table != args.representation:
         parser.error('Représentation différente de la table existante : utilisez un autre fichier.')
+    if document and document.get('gamma', 1.0) != args.gamma:
+        parser.error('Gamma différent de la table existante : utilisez un autre fichier.')
     bilans = Bilans(document)
     args.sortie.mkdir(parents=True, exist_ok=True)
     nom = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + uuid4().hex[:8]
@@ -129,8 +146,8 @@ def main():
                 'python': sys.version, 'implementation': platform.python_implementation(),
                 'cible_cpython313_validee': cible, 'sha256_sources': empreintes,
                 'politique': args.politique, 'representation': args.representation,
-                'apprentissage': args.apprendre,
-                'epsilon': (0.25 if args.apprendre else 0) if args.politique == 'apprise' else None,
+                'apprentissage': args.apprendre, 'gamma': args.gamma,
+                'epsilon': (args.epsilon if args.apprendre else 0) if args.politique == 'apprise' else None,
                 'limites': asdict(limites), 'recompenses_proposees': recompenses,
                 'bilans_avant': bilans.exporter()}
     sauver(dossier / 'metadata.json', metadata)
@@ -143,11 +160,13 @@ def main():
                 # Aucun accès privé; hasard moteur et hasard des choix indépendants.
                 resumes, fin = executer(LocalClient(limites), args.politique, Random(), bilans,
                                         recompenses, args.apprendre, trace,
-                                        representation=args.representation)
+                                        epsilon=args.epsilon,
+                                        representation=args.representation, gamma=args.gamma)
                 if args.apprendre:
                     args.table.parent.mkdir(parents=True, exist_ok=True)
                     sauver(args.table, dict(bilans.exporter(), recompenses=recompenses,
-                                           representation=args.representation))
+                                           representation=args.representation,
+                                           gamma=args.gamma))
                 print(f"{fin['session_id']} : {len(resumes)} main(s) réglée(s), "
                       f"{fin['session_status']}/{fin['end_reason']}")
                 for r in resumes:

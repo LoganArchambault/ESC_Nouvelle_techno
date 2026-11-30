@@ -1,0 +1,15 @@
+{
+  "configuration": "A1",
+  "type": "apprenante",
+  "epsilon": 0.15,
+  "gamma": 1.0,
+  "representation": "simple",
+  "intention": "Système initial : retour terminal entier à chaque visite, exploration du protocole.",
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "protocole": "esc-a26-protocole-v2",
+  "graine_base": 20261130
+}

@@ -1,0 +1,15 @@
+{
+  "configuration": "B1",
+  "type": "apprenante",
+  "epsilon": 0.15,
+  "gamma": 0.8,
+  "representation": "simple",
+  "intention": "Système alternatif : retour dégressif, la dernière décision reçoit le retour entier, chaque décision antérieure × 0,8.",
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "protocole": "esc-a26-protocole-v2",
+  "graine_base": 20261130
+}

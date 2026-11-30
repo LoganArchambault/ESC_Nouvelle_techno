@@ -1,0 +1,15 @@
+{
+  "configuration": "B2",
+  "type": "apprenante",
+  "epsilon": 0.15,
+  "gamma": 0.8,
+  "representation": "as_utilisable",
+  "intention": "Ajustement B : distinguer l'as compté pour 11 dans l'état.",
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "protocole": "esc-a26-protocole-v2",
+  "graine_base": 20261130
+}
