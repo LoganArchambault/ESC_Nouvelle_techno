@@ -9,7 +9,7 @@ Les consignes v1.1 demandent que le système B change **les valeurs des récompe
 | Configuration | État | Répartition du retour (`--gamma`) | Exploration (`--epsilon`) | Facteur isolé |
 |---|---|---|---|---|
 | A1 | `simple` : (total, carte visible) | 1 : retour terminal entier à chaque visite | 0,15 | Référence commune du protocole |
-| A2 | `simple` | 1 | réduit (valeur à décider en binôme) | A2 − A1 : exploration |
+| A2 | `simple` | 1 | 0,05 (à confirmer en binôme) | A2 − A1 : exploration |
 | B1 | `simple` | 0,8 : retour dégressif | 0,15 | B1 − A1 : répartition du retour |
 | B2 | `as_utilisable` : (total, carte visible, as compté pour 11) | 0,8 | 0,15 | B2 − B1 : as utilisable |
 
@@ -23,11 +23,11 @@ Les récompenses restent victoire +1, nul 0, défaite −1 dans les quatre confi
 | (13, 10) hit | −1 | −1 × 0,8 = −0,8 |
 | (18, 10) hold | −1 | −1 |
 
-N augmente toujours de 1 par visite, S reçoit la part, et Q = S/N. Avec gamma = 1, le calcul est identique à l'ancien, et la branche A ne change pas. Le code est dans `Bilans.attribuer` ([atelier/joueur.py](atelier/joueur.py)).
+N augmente toujours de 1 par visite, S reçoit la part, et Q = S/N. Avec gamma = 1, l'attribution est identique à l'ancien calcul. Le code est dans `Bilans.attribuer` ([atelier/joueur.py](atelier/joueur.py)).
 
-**Pourquoi.** La dernière décision (le hit qui fait dépasser 21, ou le hold) influence le plus directement le résultat. Un hit sur 12 joué au début d'une main perdue n'en est pas autant responsable. Attente : B apprend plus vite les décisions proches de 17. Risque : les décisions de début de main apprennent moins, parce que leur retour est plus faible.
+**Hypothèse.** La dernière décision pourrait être plus directement liée au résultat que les décisions précédentes. Le retour dégressif pourrait donc favoriser son apprentissage, mais atténue aussi le signal reçu par les décisions antérieures. L'expérience ne démontre pas à elle seule une causalité ni un apprentissage plus rapide.
 
-Une table enregistre sa représentation et son gamma. `lancer.py` refuse de poursuivre une table avec une autre valeur. Les anciens noms `a1`/`b1` de l'essai du 23 novembre sont lus comme `simple`/`as_utilisable`.
+Une table enregistre ses récompenses, sa représentation et son gamma. `lancer.py` refuse une table incompatible, même en mesure : il faut fournir les mêmes options qu'à l'entraînement. Les anciens noms `a1`/`b1` enregistrés dans une table sont lus comme `simple`/`as_utilisable`; les options de commande acceptent uniquement les nouveaux noms. Une ancienne table sans gamma est considérée comme gamma 1.
 
 Essais courts (tables distinctes) :
 
@@ -37,18 +37,19 @@ py -3.13 lancer.py --politique apprise --apprendre --gamma 0.8 --representation 
 ```
 
 Ces essais vérifient le fonctionnement, ils ne constituent pas la comparaison officielle.
+Pour essayer A2, utiliser une table distincte et remplacer les options de B par `--epsilon 0.05` : la représentation et gamma restent à leurs valeurs par défaut (`simple` et 1).
 
 ## Campagne finale (protocole esc-a26-protocole-v2, 30 novembre 2026)
 
-Lancer (environ 6 minutes, dossier de sortie inexistant), puis le graphique :
+Pour relancer la campagne (environ 6 minutes lors de l'exécution enregistrée), choisir un **nouveau dossier inexistant** : `resultats-final` existe déjà et ne peut pas être utilisé comme sortie. Matplotlib est requis uniquement pour le graphique, dans l'interpréteur qui le génère.
 
 ```powershell
-py -3.13 -X utf8 campagne_esc.py resultats-final
-py -3.14 graphique_final.py resultats-final
+py -3.13 -X utf8 campagne_esc.py resultats-nouvel-essai
+py -3.14 graphique_final.py resultats-nouvel-essai
 py -3.13 -m unittest discover -s tests -v
 ```
 
-`campagne_esc.py` définit les quatre configurations (`CONFIGURATIONS`), la base de graines 20261130 et les budgets. Exécution réelle : CPython 3.13, 2 320 séances (1 600 d'entraînement et 720 de mesure), 361 s, aucun incident. Graphique sous CPython 3.14 (Matplotlib).
+`campagne_esc.py` définit les quatre configurations (`CONFIGURATIONS`), la base de graines 20261130 et les budgets. Les listes de graines sont communes aux joueurs d'une même répétition, mais leurs actions différentes ne garantissent pas les mêmes mains. Exécution enregistrée : CPython 3.13, 2 320 séances (1 600 d'entraînement et 720 de mesure), 361 s, aucun incident. Graphique enregistré sous CPython 3.14 avec Matplotlib.
 
 | Fichier dans `resultats-final/` | Contenu |
 |---|---|
@@ -56,7 +57,7 @@ py -3.13 -m unittest discover -s tests -v
 | `synthese.json` | Par joueur : 5 résultats, moyenne, écart-type (n − 1), min/max, ratio global pondéré; contrastes par répétition |
 | `lots.csv` | Un lot de mesure par joueur et répétition : comptes, proportions, gain, G/A, troncatures, empreintes du modèle avant/après |
 | `seances.csv` | Chaque séance : graines, résultats, fin, réserve finale, durée, chemin de la trace |
-| `<joueur>/r<r>/modele-avant-mesure.json`, `modele-apres-mesure.json` | Paramètres complets (N/S) figés, identiques pour les 20 modèles |
+| `<configuration>/r<r>/modele-avant-mesure.json`, `modele-apres-mesure.json` | Paramètres complets (N/S) figés, identiques pour les 20 modèles appris; pas de modèle pour les références |
 | `<joueur>/r<r>/traces/*.jsonl.gz` | Trace JSONL compressée de chaque séance |
 | `comparaison-finale.png` | Graphique des six joueurs |
 
@@ -73,6 +74,10 @@ Résultats de mesure (moyenne ± écart-type sur 5 répétitions ou blocs; H = m
 
 Contrastes (répétition par répétition, gain net moyen par main) : B1 − A1 = +0,57 ± 0,80 (3 sur 5 positifs); A2 − A1 = −0,91 ± 1,19 (4 sur 5 négatifs); B2 − B1 = +0,01 ± 0,64. Interprétation et décision : voir l'entrée du 30 novembre du [journal](JOURNAL-A-INTEGRER.md).
 
+**Limite connue du conducteur :** les incidents sont inscrits dans la trace et les données de séance, mais si un lot de mesure ne contient aucune main réglée, l'affichage des métriques absentes provoque une erreur avant l'écriture des CSV et de la synthèse. Les traces déjà produites restent disponibles. La campagne enregistrée ne présente aucun incident; ce cas doit être corrigé avant de compter sur le conducteur pour une campagne interrompue.
+
+Les empreintes SHA-256 de `metadata.json` portent sur les octets locaux au moment de l'exécution et les chemins utilisent les séparateurs de la plateforme. L'exécution enregistrée a utilisé Windows : sur Linux, normaliser les chemins et tenir compte des fins de ligne CRLF avant de comparer ces empreintes.
+
 ## Cours 10 — jalon A1/A2 (9 novembre 2026)
 
 Version déposée : esc-cours10-v1. Nom et groupe : **Logan Archambault Vallée — groupe 00002**.
@@ -86,26 +91,25 @@ Les ajouts et les exécutions de cette section ont été réalisés par l’assi
 En PowerShell, dans ce dossier :
 
 ```powershell
-$python313 = 'C:\Users\6311993\AppData\Local\Programs\Python\Python313\python.exe'
-& $python313 -m unittest discover -s tests -v
-& $python313 experience_esc.py resultats-nouvel-essai
-py -3.14 graphique_esc.py resultats-nouvel-essai
+py -3.13 -m unittest discover -s tests -v
+py -3.13 experience_esc.py resultats-cours10-nouvel-essai
+py -3.14 graphique_esc.py resultats-cours10-nouvel-essai
 ```
 
-Le lanceur `py -3.13` ne détecte pas cette installation sur ce poste : utiliser le chemin ci-dessus.
+Si `py -3.13` ne détecte pas l'installation sur votre poste, utiliser le chemin vérifié de l'interpréteur Python 3.13.
 L’entraînement et les 46 tests ont été exécutés sous CPython 3.13.15. Le graphique a été généré sous CPython 3.14 avec Matplotlib 3.11.1, car Matplotlib manque dans l’installation 3.13. Le moteur ne dépend pas de Matplotlib.
 Chaque nouvelle campagne exige un dossier de sortie inexistant, afin de préserver les résultats précédents. La campagne commence avec deux tables vides et ne reprend pas les anciens modèles.
 Le CSV de démonstration officiel n’a pas été fourni : vérifier les noms des colonnes avec `38-Graphique-ESC` si sa compatibilité exacte est demandée. Le script joint lit directement notre CSV.
 
-Dépôt individuel : ZIP avant le cours du **16 novembre 2026 à 14 h (100692)** ou du **19 novembre 2026 à 12 h (100444)**. Compléter l’identité et relire le journal avant le dépôt. Aucun rapport séparé; aucun système B inclus. Le portfolio reste un travail personnel distinct.
+Pour ce jalon historique : dépôt individuel avant le cours du **16 novembre 2026 à 14 h (100692)** ou du **19 novembre 2026 à 12 h (100444)**; aucun système B n'était inclus à ce stade. Le portfolio reste un travail personnel distinct.
 
 ---
 
-# Atelier — Fixed-17 et politique apprise
+# Atelier initial — Fixed-17 et politique apprise
 
 Version : atelier08-v1. Auteur du code ajouté : assistant IA, à vérifier et à expliquer par les membres du binôme. Membres du projet : Logan Archambault Vallée et Samuel Cuerrier.
 
-Ce dossier contient le matériel officiel v1.1 intact dans `materiel-officiel/`, et une proposition d'implémentation de l'atelier. Aucun projet existant du binôme n'a été fourni : les ajouts restent à intégrer au besoin. Ce n'est pas le projet final A1/A2/B1/B2.
+Ce dossier contient le matériel officiel v1.1 dans `materiel-officiel/`, l'implémentation de l'atelier et la campagne finale A1/A2/B1/B2 décrite ci-dessus. Les preuves de l'atelier et du cours 10 sont conservées comme historique.
 
 ## Démarrage sous Windows (PowerShell)
 
@@ -116,7 +120,7 @@ py -3.13 -c "import sys, platform; print(platform.python_implementation()); prin
 py -3.13 -m unittest discover -s tests -v
 ```
 
-La version doit réellement être CPython 3.13. Aucun paquet à installer, réseau ou jeton nécessaire. Si le lanceur manque, remplacer `py -3.13` par `& 'CHEMIN_VERIFIE_VERS_PYTHON_3.13.exe'`. Le programme ajoute lui-même le dossier `src` officiel au chemin d'importation.
+La version doit réellement être CPython 3.13. Le joueur, la campagne et les tests n'exigent aucun paquet externe, réseau ou jeton; les graphiques exigent Matplotlib. Si le lanceur manque, remplacer `py -3.13` par `& 'CHEMIN_VERIFIE_VERS_PYTHON_3.13.exe'`. Le programme ajoute lui-même le dossier `src` officiel au chemin d'importation.
 
 Une main Fixed-17 :
 
@@ -133,22 +137,22 @@ py -3.13 lancer.py --politique fixed17 --max-hands 5 --max-seconds 60 --idle-sec
 Première main avec choix aléatoires et apprentissage :
 
 ```powershell
-py -3.13 lancer.py --politique aleatoire --apprendre --table preuves/table-mon-binome.json --max-hands 1 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique aleatoire --apprendre --table preuves/table-atelier-nouvelle.json --max-hands 1 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
 Si cette main est un naturel, elle ne produit aucune décision : conserver sa trace et exécuter une nouvelle séance pour obtenir une main décisionnelle. Aucun objectif de victoire. Après vérification de la première mise à jour, courte collecte en gardant la même table :
 
 ```powershell
-py -3.13 lancer.py --politique aleatoire --apprendre --table preuves/table-mon-binome.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique aleatoire --apprendre --table preuves/table-atelier-nouvelle.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
 Puis jouer cinq mains en utilisant les informations récoltées, sans modifier la table :
 
 ```powershell
-py -3.13 lancer.py --politique apprise --table preuves/table-mon-binome.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique apprise --table preuves/table-atelier-nouvelle.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
-La première commande choisit les actions au hasard et apprend des résultats; la seconde exploite les estimations de la même table, avec départage aléatoire des égalités. Une limite de temps peut interrompre une séance avant cinq mains.
+La première commande choisit les actions au hasard et apprend des résultats; la seconde exploite les estimations de la même table, avec départage aléatoire des égalités. Utiliser un nom de table encore inexistant pour repartir de zéro : un fichier existant est repris et modifié pendant l'apprentissage. Une limite de temps peut interrompre une séance avant cinq mains.
 
 Sous Linux/macOS : remplacer `py -3.13` par le chemin de CPython 3.13, généralement `python3.13`.
 
@@ -157,18 +161,22 @@ Sous Linux/macOS : remplacer `py -3.13` par le chemin de CPython 3.13, général
 Entraîner à partir de la table existante (ou en créer une si elle n'existe pas) :
 
 ```powershell
-py -3.13 lancer.py --politique apprise --apprendre --table preuves/table-mon-binome.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique apprise --apprendre --table preuves/table-atelier-nouvelle.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
-Entraînement : à chaque décision, exploration uniforme parmi les actions légales avec epsilon = 0,25; sinon, choix uniforme parmi les actions légales de Q maximal. Les lectures inconnues valent zéro sans ajouter d'entrée. Chaque visite acceptée reçoit la récompense terminale au règlement, puis la table est réutilisée pour les mains suivantes.
+Entraînement : à chaque décision, exploration uniforme parmi les actions légales avec epsilon = 0,15 par défaut (modifiable avec `--epsilon`); sinon, choix uniforme parmi les actions légales de Q maximal. Les lectures inconnues valent zéro sans ajouter d'entrée. Chaque visite acceptée reçoit sa part du retour au règlement : le retour entier par défaut (`--gamma 1`), ou un retour dégressif si gamma est inférieur à 1. La table est réutilisée pour les mains suivantes.
 
 Mesurer avec la même table, sans apprentissage et avec epsilon = 0 :
 
 ```powershell
-py -3.13 lancer.py --politique apprise --table preuves/table-mon-binome.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique apprise --table preuves/table-atelier-nouvelle.json --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
-La mesure exige un fichier de table existant et ne le modifie pas; les égalités restent départagées uniformément au hasard. Q est une récompense moyenne estimée, pas une probabilité de victoire. Utiliser les mêmes options de récompense que lors de la création de la table.
+La mesure exige un fichier de table existant et ne le modifie pas; les égalités restent départagées uniformément au hasard. Q est une récompense moyenne estimée, pas une probabilité de victoire. Utiliser les mêmes options de récompense, de représentation et de gamma que lors de la création de la table. Par exemple, pour mesurer le modèle B2 enregistré :
+
+```powershell
+py -3.13 lancer.py --politique apprise --table resultats-final/B2/r0/modele-avant-mesure.json --gamma 0.8 --representation as_utilisable --max-hands 5 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+```
 
 ## Fichiers à comprendre
 
@@ -179,11 +187,11 @@ La mesure exige un fichier de table existant et ne le modifie pas; les égalité
 - `LECTURE-PREUVES.md` : résultats et calcul manuel de la première mise à jour.
 - `JOURNAL-A-INTEGRER.md` : proposition à relire et intégrer au journal existant, sans inventer une exécution par les membres.
 
-## Récompenses proposées, à décider en binôme
+## Récompenses utilisées et options
 
 Par défaut : victoire +1, nul 0, défaite −1. Cela donne le même poids absolu à victoire et défaite. Les gains du moteur restent +50/0/−50 crédits. Options : `--victoire`, `--nul`, `--defaite` (entiers). Changer les récompenses exige une nouvelle table pour éviter de mélanger deux systèmes.
 
-Pour chaque visite acceptée, au règlement : N augmente de 1, S augmente du retour terminal, Q devient S/N. Les répétitions comptent toutes. Une lecture inconnue retourne 0 sans insertion; ce n'est pas une moyenne observée. Un nul réglé augmente N. Une main inachevée n'attribue aucun retour. Les identifiants des mains attribuées empêchent la double attribution dans les bilans.
+Pour chaque visite acceptée, au règlement : N augmente de 1, S augmente de sa part du retour terminal, Q devient S/N. Avec gamma 1, chaque visite reçoit le retour entier; avec gamma inférieur à 1, les parts sont dégressives vers le début de la main. Les répétitions comptent toutes. Une lecture inconnue retourne 0 sans insertion; ce n'est pas une moyenne observée. Un nul réglé augmente N pour chaque visite acceptée, sans augmenter S; un naturel sans décision n'ajoute aucune visite. Une main inachevée n'attribue aucun retour. Les identifiants des mains attribuées empêchent la double attribution dans les bilans.
 
 ## Lire une preuve
 
@@ -199,9 +207,9 @@ Les mains et événements affichés ne sont pas rejouables dans un nouveau proce
 
 ## Limites à expliquer
 
-L'état A1 `(total, carte visible)` regroupe les as utilisables et non utilisables; B1 les distingue. Les deux utilisent les informations publiques du moteur; aucune carte cachée, graine ou donnée privée ne participe au choix. Les tests déterministes du cycle utilisent des graines locales de test, jamais des entrées de la politique. Les preuves d'atelier sont produites sans graine imposée.
+L'état simple de A1, A2 et B1 `(total, carte visible)` regroupe les as utilisables et non utilisables; B2 les distingue. Les deux représentations utilisent les informations publiques du moteur; aucune carte cachée, graine ou donnée privée ne participe au choix. Les tests déterministes du cycle utilisent des graines locales de test, jamais des entrées de la politique. Les preuves d'atelier sont produites sans graine imposée.
 
-Fixed-17 n'apprend pas. La collecte aléatoire alimente une table mais ne choisit jamais selon Q; la politique apprise l'utilise pour ses décisions. Aucun score minimal, campagne finale ou couverture exhaustive n'est revendiqué.
+Fixed-17 n'apprend pas. La collecte aléatoire avec `--apprendre` alimente une table mais ne choisit jamais selon Q; la politique apprise l'utilise pour ses décisions. La référence aléatoire de la campagne finale n'apprend pas. Aucun score minimal ni couverture exhaustive n'est revendiqué.
 
 Les tests synthétiques vérifient 16/17, naturels, interruption, réattribution, inconnus et zéro; ils sont identifiés comme tels. Une partie aléatoire ne prouve pas à elle seule ces cas limites. Le test du hasard vérifie l'appel à `Random.choice` sur la liste légale, pas une fréquence exacte dans une petite collecte.
 

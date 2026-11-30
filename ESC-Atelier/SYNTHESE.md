@@ -64,10 +64,10 @@ parts[cle] += retour if gamma == 1 else retour * gamma ** (dernier - indice)
 
 Mise à jour pour (13, 10) hit, à partir d'une table vide : N = 0 + 1 = 1, S = 0 + (−0,8) = −0,8, Q = −0,8 / 1 = −0,8.
 
-- **Justification :** la dernière décision (le hit qui fait dépasser 21, ou le hold) influence le plus directement le résultat. Un hit sur 12 au début d'une main perdue n'en est pas autant responsable.
-- **Attente :** B apprend mieux les décisions de fin de main.
+- **Hypothèse :** la dernière décision pourrait être plus directement liée au résultat que les décisions précédentes.
+- **Attente :** B pourrait mieux apprendre les décisions de fin de main; ce mécanisme n'est pas établi par la campagne.
 - **Risque :** les décisions de début de main reçoivent un signal plus faible.
-- **Garantie pour A :** avec gamma = 1, on ajoute exactement `retour` comme avant, en nombre entier. A n'a donc pas changé.
+- **Attribution pour A :** avec gamma = 1, on ajoute exactement `retour` comme avant, en nombre entier. Le défaut d'exploration a toutefois changé de 0,25 à 0,15 pour le protocole final.
 - **Tests :** [calcul de la main réelle][t-degressif] · [visite répétée : parts additionnées, N = 2][t-repetee] · [gamma hors de ]0, 1] refusé][t-gamma].
 
 ### 3.2 Changement 2 : l'as utilisable devient l'ajustement B2
@@ -117,7 +117,7 @@ Samuel avait ajouté l'as utilisable à l'état dans le commit [`c006d75`][c-sam
 - Récompenses +1/0/−1.
 - Chaque répétition repart d'une table vide : A2 ne poursuit pas A1, et B2 ne poursuit pas B1.
 - En mesure : epsilon 0 et apprentissage désactivé.
-- Pour une répétition donnée, tous les joueurs utilisent **les mêmes listes de graines de mesure**. Les références utilisent ces mêmes listes, avec un bloc par numéro de répétition.
+- Pour une répétition donnée, tous les joueurs utilisent **les mêmes listes de graines de mesure**. Les références utilisent ces mêmes listes, avec un bloc par numéro de répétition. Des actions différentes peuvent cependant produire des mains différentes; ces graines ne garantissent pas des mains identiques.
 - Les graines servent au conducteur de l'expérience, jamais aux décisions de l'agent.
 - Les listes complètes des graines sont dans [`metadata.json`](resultats-final/metadata.json).
 
@@ -156,13 +156,13 @@ La dispersion combine la variation de l'entraînement et le bruit de la mesure. 
 
 ## 6. Interprétation et décision
 
-1. **Les quatre agents apprennent réellement.** Ils perdent environ quatre fois moins que le hasard (≈ −4 contre −16 crédits par main).
+1. **Les quatre agents entraînés font mieux que la référence aléatoire dans cette campagne.** Leur gain moyen par main est moins négatif (environ −4 à −5 contre −16 crédits); cette comparaison ne mesure pas à elle seule la progression pendant l'entraînement.
 2. **B1 contre A1 (répartition du retour) :** +0,57 crédit par main en moyenne, positif dans 3 répétitions sur 5. La tendance va dans le sens attendu, mais l'écart-type (0,80) est plus grand que la moyenne. Avec 5 répétitions, ce n'est **pas** une amélioration démontrée.
-3. **A2 contre A1 (moins d'exploration) :** −0,91 crédit par main, négatif dans 4 répétitions sur 5. Avec seulement 80 séances, explorer moins laisse des actions peu essayées et des estimations fausses qui ne sont jamais corrigées. **A2 est abandonné.**
-4. **B2 contre B1 (as utilisable) :** la moyenne ne change pas (+0,01), mais l'écart-type passe de 0,59 à 0,24 : les résultats sont plus réguliers. L'état plus précis compense le fait qu'il y ait plus d'états à apprendre (environ 500 couples appris au lieu de 330).
+3. **A2 contre A1 (moins d'exploration) :** −0,91 crédit par main, négatif dans 4 répétitions sur 5. Une exploration insuffisante est une explication possible, mais les résultats ne l'établissent pas. **A2 est abandonné à titre provisoire.**
+4. **B2 contre B1 (as utilisable) :** l'écart moyen observé est de +0,01 et l'écart-type observé passe de 0,59 à 0,24. Cet échantillon de cinq répétitions ne démontre pas une meilleure stabilité ni que l'information supplémentaire compense les états à apprendre (environ 500 couples appris au lieu de 330).
 5. **Aucun agent appris ne dépasse Fixed-17** en gain moyen (−3,46). 80 séances d'entraînement, soit 6 700 à 7 500 mains réglées par répétition, laissent beaucoup de couples rarement visités. Le classement ne permet de conclure ni à un optimum, ni à une convergence.
 
-**Décision :** retenir le système B, en configuration **B2**, pour sa moyenne au moins égale et sa stabilité. Son avantage sur A1 reste dans le bruit de 5 répétitions, et nous le présentons comme tel. A2 est abandonné. Les résultats défavorables sont conservés dans `resultats-final/`.
+**Décision rapportée après la campagne :** retenir **B2**, en invoquant notamment la dispersion observée, et abandonner A2. Ces choix restent provisoires et à confirmer en binôme : cinq répétitions ne démontrent pas que B2 est meilleur ou plus stable que B1 ou A1. Les résultats défavorables sont conservés dans `resultats-final/`.
 
 **Coût observé :** environ 6 minutes de calcul sur un poste du collège, et 106 Mo de traces compressées (2 370 fichiers).
 
@@ -173,16 +173,18 @@ La dispersion combine la variation de l'entraînement et le bruit de la mesure. 
 - Avec une mise fixe et seulement hit/hold, le jeu est défavorable : un gain moyen négatif est attendu, quelle que soit la stratégie.
 - G/A mesure la réussite **dans la borne** de 300 mains. Un objectif rarement atteint ne prouve pas qu'il est impossible au-delà.
 - Les résultats préliminaires du cours 10 ([`resultats-cours10/`](resultats-cours10/), epsilon 0,25/0,10, une répétition) ne suivent pas le protocole final. Ils sont conservés comme historique.
+- La campagne enregistrée ne présente aucun incident. Dans le conducteur actuel, un lot sans aucune main réglée fait échouer l'affichage des métriques absentes avant la production des CSV et de la synthèse; les traces déjà écrites restent disponibles.
+- Les empreintes de sources portent sur les octets locaux et les chemins de la plateforme d'exécution. Pour les comparer depuis Linux aux fichiers de cette campagne Windows, il faut tenir compte des séparateurs de chemins et des fins de ligne CRLF.
 
 ---
 
 ## 7. Potentiel, impacts et enjeux
 
-**Jeu pédagogique ou déploiement réel ?** Notre agent apprend dans un monde fermé : règles fixes, résultats immédiats, aucune conséquence réelle. Un système réel qui apprend par renforcement (recommandation, tarification, conduite) agit dans un monde qui change, où chaque essai exploratoire a un coût réel. Notre expérience montre ce coût à petite échelle : moins explorer (A2) a réduit les performances. Explorer davantage, en revanche, veut dire faire volontairement de « mauvais » choix pendant l'entraînement. Dans un vrai service, ces choix touchent de vraies personnes.
+**Jeu pédagogique ou déploiement réel ?** Notre agent apprend dans un monde fermé : règles fixes, résultats en fin de main, aucune conséquence réelle. Un système réel qui apprend par renforcement (recommandation, tarification, conduite) agit dans un monde qui change, où chaque essai exploratoire a un coût réel. Dans notre campagne, A2 explore moins et obtient une performance moyenne inférieure à A1, sans que la cause soit établie. Explorer davantage peut aussi entraîner des choix moins favorables pendant l'entraînement. Dans un vrai service, ces choix touchent de vraies personnes.
 
 **Fiabilité :** une seule séance varie énormément. Pour un même agent, le gain d'une séance de mesure va de −1 000 à +1 000 crédits (écart-type d'environ 440). Sans répétitions et sans écart-type, on aurait pu « prouver » n'importe quelle conclusion. Avant de déployer un modèle appris, il faut donc un protocole répété et figé, avec des graines contrôlées, comme celui de la section 4.
 
-**Explicabilité :** notre table est entièrement lisible. On peut ouvrir [`modele-avant-mesure.json`](resultats-final/B2/r0/modele-avant-mesure.json) et lire N, S et Q pour chaque situation. C'est un avantage réel par rapport à un réseau de neurones, dont les décisions ne peuvent pas être recalculées à la main. Le prix à payer : la table ne généralise pas entre des situations voisines.
+**Explicabilité :** notre table est entièrement lisible. On peut ouvrir [`modele-avant-mesure.json`](resultats-final/B2/r0/modele-avant-mesure.json) et lire N, S et Q pour chaque situation. Une décision est ainsi plus facile à expliquer qu'avec un réseau de neurones complexe. Le prix à payer : la table ne généralise pas entre des situations voisines.
 
 **Enjeux sociaux et économiques : le jeu d'argent.** Un agent qui optimise un jeu de casino rappelle que ces jeux sont conçus pour être défavorables au joueur. Nos agents perdent tous en moyenne. Un outil qui promettrait de « battre le casino » à partir d'un agent semblable serait trompeur, et pourrait encourager le jeu problématique.
 
@@ -190,7 +192,7 @@ La dispersion combine la variation de l'entraînement et le bruit de la mesure. 
 - Au Québec, la Loi 25 (L.Q. 2021, c. 25) encadre les décisions fondées exclusivement sur un traitement automatisé de renseignements personnels : la personne doit en être informée.
 - Dans l'Union européenne, le Règlement (UE) 2024/1689 sur l'intelligence artificielle impose des exigences de documentation, de traçabilité et de supervision humaine aux systèmes à haut risque.
 
-Notre projet n'utilise aucune donnée personnelle. Mais nos pratiques (traces de chaque séance, empreintes du code, modèles avant/après) correspondent au type de traçabilité que ces textes exigent. Les jetons d'accès au service commun restent hors du code et des traces.
+L'agent utilise des observations de jeu, et non des renseignements personnels pour choisir ses actions. Le dépôt et certaines métadonnées peuvent néanmoins contenir des noms ou des chemins locaux. Les traces, empreintes et modèles facilitent la traçabilité, sans établir à eux seuls une conformité réglementaire. Les jetons d'accès au service commun doivent rester hors du code et des traces.
 
 **Dépendance :** l'agent dépend entièrement du contrat du moteur (`esc-api-v1`). Si les règles changeaient, la table apprise ne serait plus valide et il faudrait réentraîner. C'est pour ça que chaque table enregistre ses récompenses, son gamma et sa représentation.
 
@@ -202,7 +204,7 @@ Le tableau ci-dessous s'appuie sur l'historique Git. La colonne « revue croisé
 
 | Membre | Réalisations (historique Git) | Fichiers / configurations | Preuve de test ou de résultat | Revue croisée |
 |---|---|---|---|---|
-| Logan Archambault Vallée | Premier exercice ([`f5b652f`][c-f5b652f], 26 oct.); jalon A1/A2 du cours 10 ([`d57f01b`][c-d57f01b], 9 nov.); redéfinition B1/B2 et campagne finale ([`7d5e2f2`][c-final], 30 nov.) | `atelier/joueur.py` (`attribuer`, gamma), `lancer.py`, `campagne_esc.py`, `resultats-cours10/`, `resultats-final/` | 29 tests du joueur et de la campagne, 29 tests officiels; `lots.csv` (modèles identiques 30/30) | À compléter : relecture de l'état à l'as utilisable de Samuel |
+| Logan Archambault Vallée | Premier exercice ([`f5b652f`][c-f5b652f], 26 oct.); jalon A1/A2 du cours 10 ([`d57f01b`][c-d57f01b], 9 nov.); redéfinition B1/B2 et campagne finale ([`7d5e2f2`][c-final], 30 nov.) | `atelier/joueur.py` (`attribuer`, gamma), `lancer.py`, `campagne_esc.py`, `resultats-cours10/`, `resultats-final/` | 29 tests du joueur et de la campagne, 29 tests officiels; modèles appris identiques avant/après mesure (20/20) | À compléter : relecture de l'état à l'as utilisable de Samuel |
 | Samuel Cuerrier | Données apprises de l'atelier ([`caa6498`][c-caa6498], [`8a8fa7e`][c-8a8fa7e], 2 nov.); état à l'as utilisable, devenu l'ajustement B2 ([`c006d75`][c-samuel-b1], 23 nov.) | `atelier/joueur.py` (`etat`, représentation), `lancer.py`, `preuves/table-b1-j2.json` | Tests de l'as utilisable; essai de 30 mains (`preuves/20261123T201335-bbe454d5/`) | À compléter : relecture du retour dégressif et de la campagne |
 
 ---
@@ -212,7 +214,8 @@ Le tableau ci-dessous s'appuie sur l'historique Git. La colonne « revue croisé
 | Outil | Usage | Parties concernées | Vérifications |
 |---|---|---|---|
 | Codex (OpenAI) | Implémentation de l'atelier 08, campagne A1/A2 du cours 10, journal et brouillon de portfolio | `atelier/joueur.py`, `lancer.py`, `experience_esc.py`, `graphique_esc.py`, `resultats-cours10/` | Tests, recomptage des traces, tables identiques pendant la mesure |
-| Claude (Anthropic, Claude Code) | Analyse des consignes, redéfinition de B1/B2, retour dégressif, campagne finale, graphique, journal, README et cette synthèse | `Bilans.attribuer`, `lancer.py` (options), `campagne_esc.py`, `graphique_final.py`, `tests/test_campagne.py`, `resultats-final/` | Calcul de la main réelle refait par test, mini-campagne recalculée depuis les traces, gel vérifié sur 30 lots |
+| Claude (Anthropic, Claude Code) | Analyse des consignes, redéfinition de B1/B2, retour dégressif, campagne finale, graphique, journal, README et cette synthèse | `Bilans.attribuer`, `lancer.py` (options), `campagne_esc.py`, `graphique_final.py`, `tests/test_campagne.py`, `resultats-final/` | Calcul de la main réelle refait par test, mini-campagne recalculée depuis les traces, gel vérifié sur 20 modèles appris |
+| Copilot CLI (GPT-6.1 Terra) | Revue du code et mise à jour documentaire | `README.md`, `JOURNAL-A-INTEGRER.md`, `SYNTHESE.md` | Tests du projet et officiels, vérification des volumes et des modèles enregistrés; campagne complète non relancée |
 
 **Retour critique :**
 - L'IA a produit la majorité du code. Le risque principal est de remettre un travail qu'on ne sait pas expliquer. Chaque membre doit pouvoir refaire à la main une mise à jour (section 3.1) et suivre une décision dans `choisir()`.
