@@ -36,3 +36,32 @@ Même moteur officiel esc-blackjack-a26-v1 et mêmes bornes : au plus 100 mains 
 **Extrait réel :** main `1f0708cd99c342b28b40656396f4e0fe`, joueur as et 2 (total 13, as utilisable), croupier 3. B1 enregistre `(13, 3, true)` et choisit `hold`; après la victoire, le bilan de cette action passe de `N=0, S=0, Q=0` à `N=1, S=1, Q=1`. A1 aurait représenté cette situation par `(13, 3)` seulement. Le choix de cette main ne démontre pas à lui seul que B1 aurait choisi autrement : la table était vide et les égalités sont départagées au hasard.
 
 **Limite :** cet essai vérifie l’utilisation de la nouvelle information, pas une amélioration des performances. Une comparaison officielle A1/B1 reste à faire selon le protocole ESC; B2 reste à réaliser.
+
+
+## 30 novembre 2026 — Redéfinir B1 et B2 selon les consignes
+
+**Auteur et usage de l'IA :** modification et tests réalisés par l'assistant IA (Claude), à relire et à expliquer par chaque membre.
+
+**Intention :** les consignes v1.1 (section 1) exigent que le système B change les valeurs des récompenses ou leur répartition dans la main. L'essai du 23 novembre changeait l'état (as utilisable), une option facultative : B1 − A1 ne comparait donc pas deux systèmes de récompenses.
+
+**Changement :** B1 garde l'état et les récompenses de A1 (+1/0/−1) mais répartit le retour de façon dégressive (gamma 0,8) : la dernière décision reçoit le retour entier, chaque décision antérieure reçoit une fois de plus × 0,8. L'as utilisable est conservé comme ajustement B2 (B2 = B1 + as utilisable). Facteurs isolés : B1 − A1 = répartition, A2 − A1 = exploration, B2 − B1 = as utilisable. Epsilon d'entraînement par défaut ramené à 0,15, valeur du protocole.
+
+**Vérification :** main réelle `d9eb1702…` recalculée par test : −0,64 / −0,8 / −1 avec gamma 0,8, et −1 / −1 / −1 avec gamma 1. Test d'une visite répétée (parts additionnées, N = 2), refus d'un gamma hors de ]0, 1] et refus de mélanger des tables de gamma ou de représentation différents. 24 tests du joueur et 29 tests officiels réussis sous CPython 3.13.
+
+**Décision et suite :** conserver cette définition de B1/B2. À faire : choisir l'epsilon de A2, puis exécuter la campagne complète selon le protocole esc-a26-protocole-v2 pour les quatre configurations et les deux références. Les résultats A1/A2 du cours 10 (epsilon 0,25/0,10, une seule répétition) restent conservés comme essai préliminaire.
+
+## 30 novembre 2026 — Campagne finale A1/A2/B1/B2 et références
+
+**Auteur et usage de l'IA :** script `campagne_esc.py`, tests `tests/test_campagne.py`, exécution et graphique réalisés par l'assistant IA (Claude), à relire et à expliquer par chaque membre. A2 utilise epsilon 0,05, valeur proposée par l'assistant (réduction depuis 0,15, dans la direction décidée au cours 10) : à confirmer en binôme.
+
+**Intention :** répondre à trois questions, chacune avec un seul facteur changé. B1 − A1 : un retour dégressif (gamma 0,8) apprend-il mieux qu'un retour terminal entier? A2 − A1 : explorer moins (0,05 au lieu de 0,15) aide-t-il? B2 − B1 : distinguer l'as compté pour 11 aide-t-il?
+
+**Conditions :** protocole esc-a26-protocole-v2, base de graines 20261130, CPython 3.13. Par configuration : 5 répétitions neuves de 80 séances d'entraînement (au plus 100 mains, 120 s, inactivité 30 s, rétention 60 s), puis 24 séances de mesure (au plus 300 mains, epsilon 0, sans apprentissage). Références : 5 blocs de 24 séances. Mêmes listes de graines de mesure pour tous les joueurs d'une même répétition. Les paramètres complets (N/S) sont sauvegardés avant et après chaque lot : identiques pour les 20 modèles. 2 320 séances, 361 s, aucun incident, aucune séance arrêtée par le temps. [Synthèse](resultats-final/synthese.json), [lots](resultats-final/lots.csv), [séances](resultats-final/seances.csv), [graphique](resultats-final/comparaison-finale.png).
+
+**Résultats (gain net moyen par main, moyenne ± écart-type) :** aléatoire −16,25 ± 0,63; Fixed-17 −3,46 ± 0,71; A1 −4,42 ± 0,67; A2 −5,33 ± 0,70; B1 −3,84 ± 0,59; B2 −3,83 ± 0,24. Taux de victoire entre 41,3 % (A2) et 42,4 % (B2), 31,9 % pour l'aléatoire. Objectifs atteints : 0 à 5 sur 120 séances selon le joueur. Contrastes : B1 − A1 = +0,57 ± 0,80 crédit/main (positif dans 3 répétitions sur 5); A2 − A1 = −0,91 ± 1,19 (négatif dans 4 sur 5); B2 − B1 = +0,01 ± 0,64, avec un écart-type de B2 nettement plus faible (0,24 contre 0,59).
+
+**Interprétation :** les quatre configurations apprennent nettement mieux que l'aléatoire. Le retour dégressif donne une tendance favorable, mais l'écart est plus petit que sa dispersion : avec 5 répétitions, il ne prouve pas une amélioration. Réduire l'exploration nuit dans 4 répétitions sur 5 : avec 80 séances, l'agent ne visite pas assez certaines actions et garde des estimations fausses. L'as utilisable ne change pas la moyenne mais rend les résultats plus réguliers. Aucun agent appris ne dépasse Fixed-17 en gain moyen : 80 séances d'entraînement laissent beaucoup d'états peu visités. Les récompenses internes (+1/0/−1, parts dégressives) ne sont pas une unité de performance; la comparaison utilise les résultats du moteur.
+
+**Décision :** abandonner A2 (réduction d'exploration défavorable). Conserver B comme système retenu, de préférence B2 pour sa stabilité, en précisant que ses avantages sur A1 et B1 restent dans le bruit de 5 répétitions. Coût observé : environ 6 minutes de calcul et 106 Mo de traces compressées.
+
+**Limites :** 5 répétitions restent modestes; la dispersion combine entraînement et bruit de mesure. L'état ne contient pas les cartes déjà sorties. Un objectif rarement atteint (G/A de 0 à 4 %) ne prouve pas qu'il est impossible au-delà de la borne de mains.

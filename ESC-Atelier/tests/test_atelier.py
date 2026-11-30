@@ -31,20 +31,20 @@ class PolitiqueTests(unittest.TestCase):
         for rang, valeur in [('A', 11), ('K', 10), ('Q', 10), ('J', 10), ('7', 7)]:
             self.assertEqual(etat(observation(16, rang)), (16, valeur))
 
-    def test_b1_distingue_as_utilisable_et_choisit_selon_la_table(self):
+    def test_b2_distingue_as_utilisable_et_choisit_selon_la_table(self):
         souple = observation(16, '10')
         souple.update(player_cards=[{'rank': 'A'}, {'rank': '5'}], player_usable_ace=True)
         dure = observation(16, '10')
         dure.update(player_cards=[{'rank': '10'}, {'rank': '6'}], player_usable_ace=False)
         self.assertEqual(etat(souple), etat(dure))
-        self.assertEqual(etat(souple, 'b1'), (16, 10, True))
-        self.assertEqual(etat(dure, 'b1'), (16, 10, False))
+        self.assertEqual(etat(souple, 'as_utilisable'), (16, 10, True))
+        self.assertEqual(etat(dure, 'as_utilisable'), (16, 10, False))
         b = Bilans({'bilans': [
             {'etat': [16, 10, True], 'action': 'hit', 'N': 1, 'S': 1},
             {'etat': [16, 10, False], 'action': 'hold', 'N': 1, 'S': 1},
         ]})
-        self.assertEqual(choisir(souple, 'apprise', Random(0), b, representation='b1'), 'hit')
-        self.assertEqual(choisir(dure, 'apprise', Random(0), b, representation='b1'), 'hold')
+        self.assertEqual(choisir(souple, 'apprise', Random(0), b, representation='as_utilisable'), 'hit')
+        self.assertEqual(choisir(dure, 'apprise', Random(0), b, representation='as_utilisable'), 'hold')
 
     def test_arret_et_action_illegale(self):
         for changement in [dict(session_status='truncated'), dict(hand_status='hand_over'),
@@ -136,6 +136,35 @@ class BilansTests(unittest.TestCase):
         self.assertEqual(b.consulter((13, 9), 'hit')['N'], 3)
         self.assertEqual(Bilans(b.exporter()).exporter(), b.exporter())
 
+    def test_b1_retour_degressif_main_reelle_du_journal(self):
+        # Main d9eb1702 (LECTURE-PREUVES.md) : (12,10) hit, (13,10) hit, (18,10) hold, défaite.
+        visites = [dict(etat=(12, 10), action='hit'), dict(etat=(13, 10), action='hit'),
+                   dict(etat=(18, 10), action='hold')]
+        a, b = Bilans(), Bilans()
+        a.attribuer('s', 'h', visites, {'outcome': 'loss'}, -1)
+        b.attribuer('s', 'h', visites, {'outcome': 'loss'}, -1, gamma=0.8)
+        for situation, action in [((12, 10), 'hit'), ((13, 10), 'hit'), ((18, 10), 'hold')]:
+            self.assertEqual(a.consulter(situation, action), dict(N=1, S=-1, Q=-1))
+        self.assertEqual(b.consulter((18, 10), 'hold'), dict(N=1, S=-1, Q=-1))
+        self.assertAlmostEqual(b.consulter((13, 10), 'hit')['S'], -0.8)
+        self.assertAlmostEqual(b.consulter((12, 10), 'hit')['S'], -0.64)
+        self.assertEqual(b.consulter((12, 10), 'hit')['N'], 1)
+
+    def test_b1_visite_repetee_recoit_la_somme_de_ses_parts(self):
+        # Même couple joué deux fois (cas synthétique) : 2 visites, parts 0,8 + 1 = 1,8.
+        b = Bilans()
+        visites = [dict(etat=(13, 9), action='hit')] * 2
+        changements = b.attribuer('s', 'h', visites, {'outcome': 'win'}, 1, gamma=0.8)
+        self.assertEqual(b.consulter((13, 9), 'hit')['N'], 2)
+        self.assertAlmostEqual(b.consulter((13, 9), 'hit')['S'], 1.8)
+        self.assertAlmostEqual(changements[0]['part_attribuee'], 1.8)
+
+    def test_gamma_hors_bornes_refuse(self):
+        for gamma in (0, -0.5, 1.2):
+            with self.assertRaises(ValueError):
+                Bilans().attribuer('s', 'h', [dict(etat=(13, 9), action='hit')],
+                                   {'outcome': 'win'}, 1, gamma=gamma)
+
     def test_moyenne_connue_nulle(self):
         b = Bilans()
         b.attribuer('s', 'h', [dict(etat=(17, 10), action='hold')], {'outcome': 'tie'}, 0)
@@ -143,12 +172,12 @@ class BilansTests(unittest.TestCase):
 
 
 class CycleTests(unittest.TestCase):
-    def test_b1_trajectoire_et_apprentissage_utilisent_le_meme_etat(self):
+    def test_b2_trajectoire_et_apprentissage_utilisent_le_meme_etat(self):
         traces = []
         b = Bilans()
         mains, _ = executer(LocalClient(Limits(5, 60, 30, 60), seed=8),
                             'apprise', Random(10), b, {'win': 1, 'tie': 0, 'loss': -1},
-                            True, traces.append, representation='b1')
+                            True, traces.append, representation='as_utilisable')
         visites = [v for m in mains for v in m['trajectoire']]
         self.assertTrue(visites)
         self.assertTrue(all(len(v['etat']) == 3 and type(v['etat'][2]) is bool for v in visites))
@@ -156,7 +185,7 @@ class CycleTests(unittest.TestCase):
         self.assertEqual({tuple(ligne['etat']) for ligne in b.exporter()['bilans']},
                          {tuple(v['etat']) for v in visites})
 
-    def test_tables_a1_et_b1_ne_peuvent_pas_etre_melangees(self):
+    def test_tables_de_representations_differentes_ne_se_melangent_pas(self):
         with TemporaryDirectory() as dossier:
             table = Path(dossier) / 'table.json'
             commande = [sys.executable, 'lancer.py', '--politique', 'apprise', '--apprendre',
@@ -165,15 +194,31 @@ class CycleTests(unittest.TestCase):
             if sys.version_info[:2] != (3, 13):
                 commande.append('--autoriser-version-hors-cible')
             for document, representation in [
-                ({'bilans': [], 'recompenses': {'win': 1, 'tie': 0, 'loss': -1}}, 'b1'),
+                ({'bilans': [], 'recompenses': {'win': 1, 'tie': 0, 'loss': -1}}, 'as_utilisable'),
+                # Table au format de l'essai du 23 novembre ('b1' = as utilisable).
                 ({'bilans': [], 'recompenses': {'win': 1, 'tie': 0, 'loss': -1},
-                  'representation': 'b1'}, 'a1'),
+                  'representation': 'b1'}, 'simple'),
             ]:
                 table.write_text(json.dumps(document), encoding='utf-8')
                 resultat = subprocess.run(commande + ['--representation', representation],
                                           capture_output=True, text=True)
                 self.assertNotEqual(resultat.returncode, 0)
                 self.assertIn('Représentation différente', resultat.stderr)
+
+    def test_tables_de_gamma_differents_ne_se_melangent_pas(self):
+        with TemporaryDirectory() as dossier:
+            table = Path(dossier) / 'table.json'
+            table.write_text(json.dumps({'bilans': [], 'gamma': 0.8,
+                                         'recompenses': {'win': 1, 'tie': 0, 'loss': -1}}),
+                             encoding='utf-8')
+            commande = [sys.executable, 'lancer.py', '--politique', 'apprise', '--apprendre',
+                        '--table', str(table), '--max-hands', '1', '--max-seconds', '60',
+                        '--idle-seconds', '30', '--retention-seconds', '60', '--gamma', '0.5']
+            if sys.version_info[:2] != (3, 13):
+                commande.append('--autoriser-version-hors-cible')
+            resultat = subprocess.run(commande, capture_output=True, text=True)
+            self.assertNotEqual(resultat.returncode, 0)
+            self.assertIn('Gamma différent', resultat.stderr)
 
     def test_mesure_utilise_table_sans_la_modifier(self):
         b = Bilans({'bilans': [

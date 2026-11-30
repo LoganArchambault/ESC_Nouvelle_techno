@@ -1,0 +1,14 @@
+{
+  "configuration": "fixed17",
+  "type": "reference",
+  "epsilon": 0,
+  "gamma": 1.0,
+  "representation": "simple",
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "protocole": "esc-a26-protocole-v2",
+  "graine_base": 20261130
+}

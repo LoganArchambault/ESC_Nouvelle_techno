@@ -1,16 +1,75 @@
 # ESC — Projet et preuves A1/A2
 
-## Cours 12 — essai B1
+## Les quatre configurations apprenantes (branche b1-b2)
 
-B1 ajoute l'as utilisable à l'état : `(total joueur, carte visible du croupier, as utilisable)`. A1 reste le comportement par défaut. Les tables A1 et B1 sont incompatibles : utiliser un fichier distinct. L'essai et une main détaillée sont consignés dans [le journal](JOURNAL-A-INTEGRER.md#23-novembre-2026--faire-fonctionner-b1).
+Les consignes v1.1 demandent que le système B change **les valeurs des récompenses ou leur répartition dans la main**. L'as compté pour 11 y est une option facultative. Nous l'avons donc gardé, mais comme **ajustement de B** (B2) plutôt que comme système B. Ainsi, chaque comparaison ne change qu'un seul facteur :
 
-Pour commencer une nouvelle table B1 et entraîner brièvement :
+| Configuration | État | Répartition du retour (`--gamma`) | Exploration (`--epsilon`) | Facteur isolé |
+|---|---|---|---|---|
+| A1 | `simple` : (total, carte visible) | 1 : retour terminal entier à chaque visite | 0,15 | Référence commune du protocole |
+| A2 | `simple` | 1 | réduit (valeur à décider en binôme) | A2 − A1 : exploration |
+| B1 | `simple` | 0,8 : retour dégressif | 0,15 | B1 − A1 : répartition du retour |
+| B2 | `as_utilisable` : (total, carte visible, as compté pour 11) | 0,8 | 0,15 | B2 − B1 : as utilisable |
+
+Les récompenses restent victoire +1, nul 0, défaite −1 dans les quatre configurations. Ce sont des récompenses internes : la performance se compare avec les résultats du moteur, pas avec ces valeurs.
+
+**Retour dégressif (B1, B2).** La dernière décision de la main reçoit le retour entier. Chaque décision plus ancienne reçoit le retour multiplié une fois de plus par gamma. Exemple avec la main `d9eb1702…` de [LECTURE-PREUVES.md](LECTURE-PREUVES.md), perdue (−1) :
+
+| Décision | A (gamma 1) | B (gamma 0,8) |
+|---|---:|---:|
+| (12, 10) hit | −1 | −1 × 0,8² = −0,64 |
+| (13, 10) hit | −1 | −1 × 0,8 = −0,8 |
+| (18, 10) hold | −1 | −1 |
+
+N augmente toujours de 1 par visite, S reçoit la part, et Q = S/N. Avec gamma = 1, le calcul est identique à l'ancien, et la branche A ne change pas. Le code est dans `Bilans.attribuer` ([atelier/joueur.py](atelier/joueur.py)).
+
+**Pourquoi.** La dernière décision (le hit qui fait dépasser 21, ou le hold) influence le plus directement le résultat. Un hit sur 12 joué au début d'une main perdue n'en est pas autant responsable. Attente : B apprend plus vite les décisions proches de 17. Risque : les décisions de début de main apprennent moins, parce que leur retour est plus faible.
+
+Une table enregistre sa représentation et son gamma. `lancer.py` refuse de poursuivre une table avec une autre valeur. Les anciens noms `a1`/`b1` de l'essai du 23 novembre sont lus comme `simple`/`as_utilisable`.
+
+Essais courts (tables distinctes) :
 
 ```powershell
-py -3.13 lancer.py --politique apprise --representation b1 --apprendre --table preuves/table-b1-nouvelle.json --max-hands 30 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique apprise --apprendre --gamma 0.8 --table preuves/table-B1.json --max-hands 30 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
+py -3.13 lancer.py --politique apprise --apprendre --gamma 0.8 --representation as_utilisable --table preuves/table-B2.json --max-hands 30 --max-seconds 60 --idle-seconds 30 --retention-seconds 60
 ```
 
-Sans `--apprendre`, la politique utilise la table sans la modifier. Ce court essai ne constitue pas une comparaison officielle A1/B1.
+Ces essais vérifient le fonctionnement, ils ne constituent pas la comparaison officielle.
+
+## Campagne finale (protocole esc-a26-protocole-v2, 30 novembre 2026)
+
+Lancer (environ 6 minutes, dossier de sortie inexistant), puis le graphique :
+
+```powershell
+py -3.13 -X utf8 campagne_esc.py resultats-final
+py -3.14 graphique_final.py resultats-final
+py -3.13 -m unittest discover -s tests -v
+```
+
+`campagne_esc.py` définit les quatre configurations (`CONFIGURATIONS`), la base de graines 20261130 et les budgets. Exécution réelle : CPython 3.13, 2 320 séances (1 600 d'entraînement et 720 de mesure), 361 s, aucun incident. Graphique sous CPython 3.14 (Matplotlib).
+
+| Fichier dans `resultats-final/` | Contenu |
+|---|---|
+| `metadata.json` | Versions, empreintes SHA-256 du code, budgets, bornes, listes complètes des graines, durée |
+| `synthese.json` | Par joueur : 5 résultats, moyenne, écart-type (n − 1), min/max, ratio global pondéré; contrastes par répétition |
+| `lots.csv` | Un lot de mesure par joueur et répétition : comptes, proportions, gain, G/A, troncatures, empreintes du modèle avant/après |
+| `seances.csv` | Chaque séance : graines, résultats, fin, réserve finale, durée, chemin de la trace |
+| `<joueur>/r<r>/modele-avant-mesure.json`, `modele-apres-mesure.json` | Paramètres complets (N/S) figés, identiques pour les 20 modèles |
+| `<joueur>/r<r>/traces/*.jsonl.gz` | Trace JSONL compressée de chaque séance |
+| `comparaison-finale.png` | Graphique des six joueurs |
+
+Résultats de mesure (moyenne ± écart-type sur 5 répétitions ou blocs; H = mains réglées) :
+
+| Joueur | Taux de victoire | Gain net moyen par main (crédits) | Objectifs G / A (120 séances) |
+|---|---:|---:|---:|
+| Aléatoire | 31,9 % ± 0,4 | −16,25 ± 0,63 | 0 / 120 |
+| Fixed-17 | 41,8 % ± 0,8 | −3,46 ± 0,71 | 5 / 120 |
+| A1 | 42,0 % ± 0,7 | −4,42 ± 0,67 | 2 / 120 |
+| A2 | 41,3 % ± 0,8 | −5,33 ± 0,70 | 1 / 120 |
+| B1 | 42,3 % ± 0,7 | −3,84 ± 0,59 | 3 / 120 |
+| B2 | 42,4 % ± 0,4 | −3,83 ± 0,24 | 2 / 120 |
+
+Contrastes (répétition par répétition, gain net moyen par main) : B1 − A1 = +0,57 ± 0,80 (3 sur 5 positifs); A2 − A1 = −0,91 ± 1,19 (4 sur 5 négatifs); B2 − B1 = +0,01 ± 0,64. Interprétation et décision : voir l'entrée du 30 novembre du [journal](JOURNAL-A-INTEGRER.md).
 
 ## Cours 10 — jalon A1/A2 (9 novembre 2026)
 
