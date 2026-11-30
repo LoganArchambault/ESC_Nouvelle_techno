@@ -159,8 +159,8 @@ La dispersion combine la variation de l'entraînement et le bruit de la mesure. 
 1. **Les quatre agents apprennent réellement.** Ils perdent environ quatre fois moins que le hasard (≈ −4 contre −16 crédits par main).
 2. **B1 contre A1 (répartition du retour) :** +0,57 crédit par main en moyenne, positif dans 3 répétitions sur 5. La tendance va dans le sens attendu, mais l'écart-type (0,80) est plus grand que la moyenne. Avec 5 répétitions, ce n'est **pas** une amélioration démontrée.
 3. **A2 contre A1 (moins d'exploration) :** −0,91 crédit par main, négatif dans 4 répétitions sur 5. Avec seulement 80 séances, explorer moins laisse des actions peu essayées et des estimations fausses qui ne sont jamais corrigées. **A2 est abandonné.**
-4. **B2 contre B1 (as utilisable) :** la moyenne ne change pas (+0,01), mais l'écart-type passe de 0,59 à 0,24 : les résultats sont plus réguliers. L'état plus précis compense le fait qu'il y ait plus d'états à apprendre (environ deux fois plus de couples).
-5. **Aucun agent appris ne dépasse Fixed-17** en gain moyen (−3,46). 80 séances d'entraînement, soit environ 8 000 mains, laissent beaucoup de couples rarement visités. Le classement ne permet de conclure ni à un optimum, ni à une convergence.
+4. **B2 contre B1 (as utilisable) :** la moyenne ne change pas (+0,01), mais l'écart-type passe de 0,59 à 0,24 : les résultats sont plus réguliers. L'état plus précis compense le fait qu'il y ait plus d'états à apprendre (environ 500 couples appris au lieu de 330).
+5. **Aucun agent appris ne dépasse Fixed-17** en gain moyen (−3,46). 80 séances d'entraînement, soit 6 700 à 7 500 mains réglées par répétition, laissent beaucoup de couples rarement visités. Le classement ne permet de conclure ni à un optimum, ni à une convergence.
 
 **Décision :** retenir le système B, en configuration **B2**, pour sa moyenne au moins égale et sa stabilité. Son avantage sur A1 reste dans le bruit de 5 répétitions, et nous le présentons comme tel. A2 est abandonné. Les résultats défavorables sont conservés dans `resultats-final/`.
 
@@ -180,7 +180,7 @@ La dispersion combine la variation de l'entraînement et le bruit de la mesure. 
 
 **Jeu pédagogique ou déploiement réel ?** Notre agent apprend dans un monde fermé : règles fixes, résultats immédiats, aucune conséquence réelle. Un système réel qui apprend par renforcement (recommandation, tarification, conduite) agit dans un monde qui change, où chaque essai exploratoire a un coût réel. Notre expérience montre ce coût à petite échelle : moins explorer (A2) a réduit les performances. Explorer davantage, en revanche, veut dire faire volontairement de « mauvais » choix pendant l'entraînement. Dans un vrai service, ces choix touchent de vraies personnes.
 
-**Fiabilité :** une seule séance varie énormément. Le gain d'un même agent change de plusieurs centaines de crédits d'une séance à l'autre. Sans répétitions et sans écart-type, on aurait pu « prouver » n'importe quelle conclusion. Avant de déployer un modèle appris, il faut donc un protocole répété et figé, avec des graines contrôlées, comme celui de la section 4.
+**Fiabilité :** une seule séance varie énormément. Pour un même agent, le gain d'une séance de mesure va de −1 000 à +1 000 crédits (écart-type d'environ 440). Sans répétitions et sans écart-type, on aurait pu « prouver » n'importe quelle conclusion. Avant de déployer un modèle appris, il faut donc un protocole répété et figé, avec des graines contrôlées, comme celui de la section 4.
 
 **Explicabilité :** notre table est entièrement lisible. On peut ouvrir [`modele-avant-mesure.json`](resultats-final/B2/r0/modele-avant-mesure.json) et lire N, S et Q pour chaque situation. C'est un avantage réel par rapport à un réseau de neurones, dont les décisions ne peuvent pas être recalculées à la main. Le prix à payer : la table ne généralise pas entre des situations voisines.
 
@@ -266,4 +266,4 @@ Le tableau ci-dessous s'appuie sur l'historique Git. La colonne « revue croisé
 [t-chevauchement]: https://github.com/LoganArchambault/ESC_Nouvelle_techno/blob/7d5e2f2241194cb7beef97e87e5708d363d15e55/ESC-Atelier/tests/test_campagne.py#L19-L22
 [t-bilan]: https://github.com/LoganArchambault/ESC_Nouvelle_techno/blob/7d5e2f2241194cb7beef97e87e5708d363d15e55/ESC-Atelier/tests/test_campagne.py#L26-L37
 [t-ecart]: https://github.com/LoganArchambault/ESC_Nouvelle_techno/blob/7d5e2f2241194cb7beef97e87e5708d363d15e55/ESC-Atelier/tests/test_campagne.py#L39-L42
-[t-mini]: https://github.com/LoganArchambault/ESC_Nouvelle_techno/blob/7d5e2f2241194cb7beef97e87e5708d363d15e55/ESC-Atelier/tests/test_campagne.py#L46-L82
+[t-mini]: https://github.com/LoganArchambault/ESC_Nouvelle_techno/blob/7d5e2f2241194cb7beef97e87e5708d363d15e55/ESC-Atelier/tests/test_campagne.py#L46-L81

@@ -1,4 +1,6 @@
-# ESC — Projet et preuves A1/A2
+# ESC — Projet et preuves A1/A2/B1/B2
+
+**Synthèse finale : [SYNTHESE.md](SYNTHESE.md)** (problème, méthode, changements détaillés avec liens vers le code, résultats, décision, impacts, contributions, usage de l'IA, sources).
 
 ## Les quatre configurations apprenantes (branche b1-b2)
 
