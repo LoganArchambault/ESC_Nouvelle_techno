@@ -1,0 +1,37 @@
+{
+  "graine_mesure": 40261116,
+  "decalage_politique_mesure": 100000000,
+  "graine_entrainement": 30261116,
+  "decalage_politique_entrainement": 100000000,
+  "mains_entrainement": 100000,
+  "pas": 2000,
+  "mains_test": 500,
+  "mains_par_seance_entrainement": 100,
+  "recompenses": {
+    "win": 1,
+    "tie": 0,
+    "loss": -1
+  },
+  "configurations": {
+    "A1": {
+      "epsilon": 0.15,
+      "gamma": 1.0,
+      "representation": "simple"
+    },
+    "A2": {
+      "epsilon": 0.05,
+      "gamma": 1.0,
+      "representation": "simple"
+    },
+    "B1": {
+      "epsilon": 0.15,
+      "gamma": 0.8,
+      "representation": "simple"
+    },
+    "B2": {
+      "epsilon": 0.15,
+      "gamma": 0.8,
+      "representation": "as_utilisable"
+    }
+  }
+}
