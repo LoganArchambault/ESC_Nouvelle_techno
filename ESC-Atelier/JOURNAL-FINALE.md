@@ -6,8 +6,9 @@ Comparaison de A1, A2, B1 et B2 : 100 000 mains d'entraînement par modèle, tab
 
 - Mesure au palier 0, puis tous les 2 000 mains jusqu'à 100 000 (51 paliers).
 - À chaque palier : 500 mains de test, exploration à 0, N, S et Q figés. Le programme vérifie que la table est identique avant et après la mesure.
-- Graine moteur de la séance de mesure i : `LocalClient(limites, seed=40_261_116 + i)`. `i` repart à 0 à chaque palier et pour chaque modèle. Une séance qui finit avant la fin des 500 mains (ruine ou objectif) est suivie de la séance suivante, avec les mains restantes.
-- Graines de mesure séparées de l'entraînement : le hasard de la politique en mesure est `Random(40_261_116 + i + 100_000_000)`. L'entraînement utilise des graines moteur à partir de 500 000 000 (séances d'au plus 100 mains), avec le hasard de la politique décalé de 100 000 000.
+- Mesure (moteur) : `graines_mesure = count(40_261_116)`, recréé au début de chaque palier (y compris à 0) et pour chaque modèle. Chaque nouvelle séance, même après une ruine, prend `next(graines_mesure)`; on cumule les mains réglées jusqu'à 500.
+- Entraînement (moteur) : `graines_entrainement = count(30_261_116)`, créé au début de chaque modèle et conservé entre les paliers. Séances d'au plus 100 mains; une séance finie plus tôt est remplacée par la suivante jusqu'à 2 000 mains réglées par palier.
+- Politique : flux aléatoire séparé de celui du moteur (`Random(graine_politique)`), avec la même règle : `count(140_261_116)` recréé à chaque palier en mesure, `count(130_261_116)` conservé entre les paliers en entraînement. Les graines réellement utilisées sont enregistrées dans `resultats-finale/graines-{A1,A2,B1,B2}.json`.
 - Les quatre modèles utilisent les mêmes listes de graines de mesure.
 - Récompenses internes : victoire +1, nul 0, défaite −1.
 
@@ -34,22 +35,22 @@ Tous les modèles partent du même point à 0 main (table vide) : 37,4 % de vict
 
 | Modèle | À 100 000 mains : victoires | À 100 000 : gain/main | Moyenne des paliers ≥ 50 000 : victoires | Moyenne des paliers ≥ 50 000 : gain/main | Couples (état, action) appris |
 |---|---:|---:|---:|---:|---:|
-| A1 | 44,4 % | −1,8 | 42,7 % | −3,33 | 340 |
-| A2 | 44,0 % | −1,9 | 44,3 % | −1,84 | 339 |
-| B1 | 44,8 % | −1,2 | 44,9 % | −1,41 | 340 |
-| B2 | 47,0 % | +0,7 | 45,3 % | −1,01 | 520 |
+| A1 | 44,8 % | −1,3 | 44,6 % | −1,55 | 340 |
+| A2 | 44,0 % | −2,3 | 43,9 % | −2,33 | 340 |
+| B1 | 44,0 % | −1,9 | 43,6 % | −2,15 | 340 |
+| B2 | 46,0 % | −0,5 | 45,6 % | −0,77 | 520 |
 
-Le gain net est en crédits du moteur (mise de 50). Il ne dépend donc pas des récompenses internes.
+Le gain net est en crédits du moteur (mise de 50). Il ne dépend donc pas des récompenses internes. Aucun modèle n'a un gain positif : le joueur reste perdant face à la maison.
 
 ## Comparaison des écarts
 
-- Tous les modèles apprennent vite : à 2 000 mains, le gain par main est déjà passé de −10,5 à une plage de −7,6 à −1,6. Les courbes se stabilisent après environ 20 000 à 40 000 mains.
-- À 100 000 mains, B2 est au-dessus (47,0 %, +0,7), mais seul le dernier palier lui est aussi favorable. B2 était à 45,2 % et −1,2 deux paliers plus tôt.
-- Sur la moyenne des 26 derniers paliers (≥ 50 000), l'ordre est B2 > B1 > A2 > A1 sur le gain par main. A1 reste le plus bas et le plus instable (pics à −1,5 et à −4,6 selon les paliers).
-- Les deux modèles à retour dégressif (B1, B2) sont devant A1 et A2 sur le gain moyen. B2 ajoute l'as utilisable, qui améliore encore le résultat moyen d'environ 0,4 crédit par main par rapport à B1.
+- Tous les modèles apprennent vite : à 2 000 mains, le gain par main passe de −10,5 à une plage de −4,8 (B1) à −0,5 (A1). Les courbes se stabilisent après environ 20 000 à 40 000 mains.
+- Au palier 100 000, l'ordre sur le gain par main est B2 (−0,5) > A1 (−1,3) > B1 (−1,9) > A2 (−2,3).
+- Sur les 26 paliers ≥ 50 000, B2 reste dans la plage −1,7 à −0,3, au-dessus de A1 (−2,2 à −1,3), A2 (−3,9 à −1,7) et B1 (−2,5 à −1,9) pour la grande majorité des paliers.
+- Le retour dégressif seul (B1 contre A1) ne donne pas d'avantage ici : B1 est sous A1. L'exploration réduite (A2) n'aide pas non plus. Seul B2, qui ajoute l'as utilisable à B1, se démarque : environ +1,4 crédit par main par rapport à B1 sur la moyenne des paliers ≥ 50 000.
 
 ## Choix : B2
 
-**Je retiens B2.** Sur la moyenne des paliers ≥ 50 000 mains, B2 obtient 45,3 % de victoires et −1,01 crédit par main, contre 42,7 % et −3,33 pour A1 (la référence). C'est le meilleur gain net moyen par main, l'indicateur que j'utilise pour conclure : il tient compte à la fois des victoires, des nuls et des défaites, contrairement au taux de victoire seul. Au dernier palier, B2 est le seul modèle à gain positif (+0,7).
+**Je retiens B2.** Au palier 100 000 mains, B2 obtient 46,0 % de victoires et −0,5 crédit par main, contre 44,8 % et −1,3 pour A1 (la référence), 44,0 % et −1,9 pour B1 et 44,0 % et −2,3 pour A2. Sur la moyenne des paliers ≥ 50 000, B2 est aussi premier (45,6 % et −0,77, contre 44,6 % et −1,55 pour A1). Mon indicateur est le gain net moyen par main : il tient compte des victoires, des nuls et des défaites, contrairement au taux de victoire seul.
 
-**Limite.** Chaque point repose sur 500 mains d'un seul entraînement par modèle. L'incertitude est grande : pour le gain par main, l'erreur-type d'un palier est d'environ 2 crédits (écart-type d'une main près de 47 pour une mise de 50 sur 500 mains), et pour le taux de victoire d'environ 2,2 points. Les écarts de 1 à 2 crédits entre B1, B2 et A2 ne sont donc pas démontrés, et le +0,7 du dernier palier peut être du bruit. Les listes de graines étant les mêmes à chaque palier, les points voisins ne sont pas indépendants. Seule la différence entre A1 et les modèles B, constante sur plusieurs dizaines de paliers, est assez nette pour appuyer la conclusion. Sans répétitions de l'entraînement, je ne peux pas séparer l'effet de γ, de l'exploration ou de l'as utilisable du hasard de la trajectoire d'apprentissage. B2 a aussi plus d'états à apprendre (520 couples contre 340), ce qui explique sans doute son bon résultat tardif mais aussi sa variabilité.
+**Limite.** Chaque point repose sur 500 mains d'un seul entraînement par modèle. L'erreur-type d'un palier est d'environ 2 crédits par main (écart-type d'une main près de 47 pour une mise de 50) et d'environ 2,2 points pour le taux de victoire. Les écarts de 1 à 2 crédits entre modèles ne sont donc pas démontrés à un palier donné. Les listes de graines de mesure étant identiques à chaque palier, les points voisins ne sont pas indépendants. Seule la régularité de B2 en tête sur de nombreux paliers appuie le choix. Sans répétitions de l'entraînement, je ne peux pas séparer l'effet de l'as utilisable de la trajectoire d'apprentissage. B2 a aussi plus d'états à apprendre (520 couples contre 340), ce qui explique sans doute en partie son avantage tardif.

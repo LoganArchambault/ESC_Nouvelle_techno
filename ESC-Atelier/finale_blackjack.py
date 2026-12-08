@@ -2,14 +2,16 @@
 
 Mesure au palier 0, puis tous les 2 000 mains jusqu'à 100 000 : 500 mains de test avec le
 modèle figé (epsilon 0, N, S et Q inchangés). Les séances de mesure utilisent les graines
-moteur 40 261 116 + i (i repart à 0 à chaque palier et pour chaque modèle), donc les mêmes
-listes pour les quatre modèles. Une séance qui se termine avant 500 mains (ruine ou objectif)
+moteur 40 261 116 + i (i repart à 0 à chaque palier et pour chaque modèle). L'entraînement
+utilise 30 261 116 + j (j repart à 0 au début de chaque modèle et se poursuit entre les
+paliers). Les graines de la politique suivent la même règle avec un décalage de 100 000 000. Une séance qui se termine avant 500 mains (ruine ou objectif)
 est suivie d'une nouvelle séance, jusqu'à 500 mains réglées.
 
 Utilisation : python3.13 finale_blackjack.py resultats-finale
 """
 import argparse
 import csv
+from itertools import count
 from multiprocessing import Pool
 from pathlib import Path
 from random import Random
@@ -19,7 +21,7 @@ from atelier.joueur import Bilans
 
 GRAINE_MESURE = 40_261_116
 DECALAGE_POLITIQUE_MESURE = 100_000_000
-GRAINE_ENTRAINEMENT = 500_000_000
+GRAINE_ENTRAINEMENT = 30_261_116
 DECALAGE_POLITIQUE_ENTRAINEMENT = 100_000_000
 MAINS_ENTRAINEMENT = 100_000
 PAS = 2_000
@@ -43,34 +45,36 @@ def aucune_trace(_evenement):
     pass
 
 
-def entrainer(table, parametres, mains, compteur):
+def entrainer(table, parametres, mains, graines, graines_politique, utilisees):
     """Joue des séances d'entraînement jusqu'à `mains` mains réglées exactement."""
     restantes = mains
     while restantes > 0:
         borne = min(MAINS_PAR_SEANCE_ENTRAINEMENT, restantes)
-        graine = GRAINE_ENTRAINEMENT + compteur
-        compteur += 1
+        graine = next(graines)
+        graine_politique = next(graines_politique)
+        utilisees.append(dict(moteur=graine, politique=graine_politique))
         resumes, _ = executer(
             LocalClient(limites(borne), seed=graine), 'apprise',
-            Random(graine + DECALAGE_POLITIQUE_ENTRAINEMENT), table, RECOMPENSES, True,
+            Random(graine_politique), table, RECOMPENSES, True,
             aucune_trace, epsilon=parametres['epsilon'],
             representation=parametres['representation'], gamma=parametres['gamma'])
         restantes -= len(resumes)
-    return compteur
 
 
-def mesurer(table, parametres):
+def mesurer(table, parametres, utilisees):
     """500 mains de test, modèle figé; les séances finies en ruine sont remplacées."""
     avant = table.exporter()
     victoires = nulles = defaites = gain = seances = ruines = 0
     mains = 0
-    i = 0
+    graines = count(GRAINE_MESURE)
+    graines_politique = count(GRAINE_MESURE + DECALAGE_POLITIQUE_MESURE)
     while mains < MAINS_MESURE:
-        graine = GRAINE_MESURE + i
-        i += 1
+        graine = next(graines)
+        graine_politique = next(graines_politique)
+        utilisees.append(dict(moteur=graine, politique=graine_politique))
         resumes, fin = executer(
             LocalClient(limites(MAINS_MESURE - mains), seed=graine), 'apprise',
-            Random(graine + DECALAGE_POLITIQUE_MESURE), table, RECOMPENSES, False,
+            Random(graine_politique), table, RECOMPENSES, False,
             aucune_trace, epsilon=0, representation=parametres['representation'],
             gamma=parametres['gamma'])
         seances += 1
@@ -92,16 +96,22 @@ def mesurer(table, parametres):
 def modele(nom, sortie):
     parametres = CONFIGURATIONS[nom]
     table = Bilans()
-    compteur = 0
+    graines = count(GRAINE_ENTRAINEMENT)
+    graines_politique = count(GRAINE_ENTRAINEMENT + DECALAGE_POLITIQUE_ENTRAINEMENT)
     lignes = []
+    graines_utilisees = []
     for palier in range(0, MAINS_ENTRAINEMENT + 1, PAS):
+        entrainement, mesure = [], []
         if palier:
-            compteur = entrainer(table, parametres, PAS, compteur)
-        ligne = dict(modele=nom, mains_entrainement=palier, **mesurer(table, parametres),
+            entrainer(table, parametres, PAS, graines, graines_politique, entrainement)
+        ligne = dict(modele=nom, mains_entrainement=palier, **mesurer(table, parametres, mesure),
                      couples_appris=len(table.table))
+        graines_utilisees.append(dict(mains_entrainement=palier, entrainement=entrainement,
+                                      mesure=mesure))
         lignes.append(ligne)
         print(f"{nom} {palier:>7} : victoires {ligne['taux_victoire']:.3f} "
               f"gain/main {ligne['gain_moyen_par_main']:+.2f}", flush=True)
+    sauver(sortie / f'graines-{nom}.json', graines_utilisees)
     sauver(sortie / f'modele-{nom}.json',
            dict(table.exporter(), recompenses=RECOMPENSES, **parametres))
     return lignes

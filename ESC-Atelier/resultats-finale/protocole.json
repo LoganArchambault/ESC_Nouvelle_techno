@@ -1,7 +1,7 @@
 {
   "graine_mesure": 40261116,
   "decalage_politique_mesure": 100000000,
-  "graine_entrainement": 500000000,
+  "graine_entrainement": 30261116,
   "decalage_politique_entrainement": 100000000,
   "mains_entrainement": 100000,
   "pas": 2000,
