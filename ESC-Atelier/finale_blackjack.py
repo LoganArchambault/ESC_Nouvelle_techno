@@ -11,6 +11,7 @@ Utilisation : python3.13 finale_blackjack.py resultats-finale
 """
 import argparse
 import csv
+from copy import deepcopy
 from itertools import count
 from multiprocessing import Pool
 from pathlib import Path
@@ -61,8 +62,9 @@ def entrainer(table, parametres, mains, graines, graines_politique, utilisees):
         restantes -= len(resumes)
 
 
-def mesurer(table, parametres, utilisees):
-    """500 mains de test, modèle figé; les séances finies en ruine sont remplacées."""
+def mesurer(modele_appris, parametres, utilisees):
+    """500 mains de test sur une copie figée; les séances finies en ruine sont remplacées."""
+    table = deepcopy(modele_appris)
     avant = table.exporter()
     victoires = nulles = defaites = gain = seances = ruines = 0
     mains = 0
@@ -86,7 +88,7 @@ def mesurer(table, parametres, utilisees):
             defaites += issue == 'loss'
             gain += r['resultat']['net_gain']
         mains += len(resumes)
-    if table.exporter() != avant:
+    if table.exporter() != avant or modele_appris.exporter() != avant:
         raise RuntimeError('Le modèle a changé pendant la mesure.')
     return dict(mains_test=mains, victoires=victoires, nulles=nulles, defaites=defaites,
                 taux_victoire=victoires / mains, gain_net_total=gain,

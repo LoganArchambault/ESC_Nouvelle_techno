@@ -1,11 +1,13 @@
 # Journal de bord — Finale Blackjack (cours 15)
 
+**Auteur : Samuel Cuerrier**
+
 Comparaison de A1, A2, B1 et B2 : 100 000 mains d'entraînement par modèle, table vide au départ.
 
 ## Protocole appliqué
 
 - Mesure au palier 0, puis tous les 2 000 mains jusqu'à 100 000 (51 paliers).
-- À chaque palier : 500 mains de test, exploration à 0, N, S et Q figés. Le programme vérifie que la table est identique avant et après la mesure.
+- À chaque palier : 500 mains de test sur une copie du modèle (`deepcopy`), exploration à 0, apprentissage désactivé, N, S et Q figés. L'entraînement se poursuit ensuite avec la table d'origine. Le programme vérifie que la table est identique avant et après la mesure.
 - Mesure (moteur) : `graines_mesure = count(40_261_116)`, recréé au début de chaque palier (y compris à 0) et pour chaque modèle. Chaque nouvelle séance, même après une ruine, prend `next(graines_mesure)`; on cumule les mains réglées jusqu'à 500.
 - Entraînement (moteur) : `graines_entrainement = count(30_261_116)`, créé au début de chaque modèle et conservé entre les paliers. Séances d'au plus 100 mains; une séance finie plus tôt est remplacée par la suivante jusqu'à 2 000 mains réglées par palier.
 - Politique : flux aléatoire séparé de celui du moteur (`Random(graine_politique)`), avec la même règle : `count(140_261_116)` recréé à chaque palier en mesure, `count(130_261_116)` conservé entre les paliers en entraînement. Les graines réellement utilisées sont enregistrées dans `resultats-finale/graines-{A1,A2,B1,B2}.json`.
